@@ -104,7 +104,7 @@ const Ativos = () => {
                   </p>
                 </div>
               </div>
-              <Button className="gradient-primary glow-primary gap-2 border-none">
+              <Button className="gradient-primary glow-primary gap-2 border-none cursor-pointer transition-all duration-200 hover:scale-105">
                 <Plus className="h-4 w-4" />
                 Adicionar Ativo
               </Button>

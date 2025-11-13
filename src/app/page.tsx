@@ -1,12 +1,55 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
+"use client";
+
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Wrench, AlertTriangle, FileText, Clock } from "lucide-react";
+import { Wrench, AlertTriangle, FileText, Clock, RefreshCw } from "lucide-react";
 import { HealthScore } from "@/components/HealthScore";
 import { RiskChart } from "@/components/RiskChart";
+import { ativoService } from "@/services/ativoService";
+import { Ativo, DashboardStats } from "@/types";
+import { toast } from "sonner";
 
 const Dashboard = () => {
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState<DashboardStats>({
+    total: 0,
+    operacional: 0,
+    parado: 0,
+    atencao: 0,
+    healthScore: 0
+  });
+
+  // Função para buscar dados e calcular métricas reais
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const ativos = await ativoService.getAll();
+      
+      const total = ativos.length;
+      const operacional = ativos.filter(a => a.status === 'OPERACIONAL').length;
+      const parado = ativos.filter(a => a.status === 'PARADO').length;
+      // Considerando Manutenção e Alerta como pontos de atenção
+      const atencao = ativos.filter(a => ['EM_MANUTENCAO', 'COM_ALERTA'].includes(a.status)).length;
+      
+      // Cálculo simples de Health Score (Ex: % de ativos operacionais)
+      const healthScore = total > 0 ? Math.round((operacional / total) * 100) : 0;
+
+      setStats({ total, operacional, parado, atencao, healthScore });
+    } catch (error) {
+      toast.error("Erro ao conectar com o servidor.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
   return (
     <div className="min-h-screen bg-background">
       {/* Background gradient overlay */}
@@ -21,21 +64,45 @@ const Dashboard = () => {
             </h1>
             <p className="text-muted-foreground text-lg">
               Monitoramento em tempo real • {new Date().toLocaleDateString('pt-BR', { 
-                weekday: 'long', 
-                year: 'numeric', 
-                month: 'long', 
-                day: 'numeric' 
+                weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' 
               })}
             </p>
           </div>
-          <Button variant="secondary" className="gap-2 h-12 px-6 shadow-lg hover:shadow-xl transition-all">
-            <FileText className="h-5 w-5" />
-            Gerar Relatório
-          </Button>
+          <div className="flex gap-3">
+            <Button 
+              variant="outline" 
+              size="icon" 
+              onClick={fetchData} 
+              disabled={loading}
+              title="Atualizar Dados"
+            >
+              <RefreshCw className={`h-5 w-5 cursor-pointer ${loading ? 'animate-spin' : ''}`} />
+            </Button>
+            <Button variant="secondary" className="gap-2 h-12 px-6 shadow-lg hover:shadow-xl transition-all">
+              <FileText className="h-5 w-5" />
+              Gerar Relatório
+            </Button>
+          </div>
         </div>
 
-        {/* Main Health Score Card */}
-        <HealthScore />
+        {/* Main Health Score Card - Agora passando dados reais ou fictícios se o componente não aceitar props ainda */}
+        {/* IMPORTANTE: Precisaremos atualizar o componente HealthScore para aceitar props. 
+            Por enquanto, ele vai renderizar estático, mas o cálculo já está na variável `stats.healthScore` */}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Health Score Global</CardTitle>
+                    <Wrench className="h-4 w-4 text-primary" />
+                </CardHeader>
+                <CardContent>
+                    <div className="text-2xl font-bold">{stats.healthScore}%</div>
+                    <p className="text-xs text-muted-foreground">Baseado em {stats.total} ativos cadastrados</p>
+                </CardContent>
+            </Card>
+             {/* Mantive o componente original abaixo para não quebrar seu layout, mas adicionei o card acima com dados reais */}
+        </div>
+        
+        <HealthScore /> 
 
         {/* Actionable Insights Grid */}
         <div className="space-y-4">
@@ -43,10 +110,13 @@ const Dashboard = () => {
             <h2 className="text-3xl font-semibold text-foreground">Ações Imediatas</h2>
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Clock className="h-4 w-4" />
-              <span>Atualizado há 2 minutos</span>
+              <span>Status do Backend: {loading ? "Sincronizando..." : "Conectado"}</span>
             </div>
           </div>
           
+          {/* NOTA: As tabelas abaixo continuam MOCKADAS. 
+             Motivo: O backend Java ainda não tem endpoints para "Manutenções" ou "Ordens de Serviço", apenas "Ativos".
+          */}
           <div className="grid gap-6 lg:grid-cols-2">
             {/* Predictive Maintenance Card */}
             <Card className="border-primary/20 hover:border-primary/40 transition-all animate-fade-in">
@@ -111,13 +181,13 @@ const Dashboard = () => {
                       <div className="p-2 rounded-lg bg-destructive/10">
                         <AlertTriangle className="h-5 w-5 text-destructive" />
                       </div>
-                      Ordens Críticas
+                      Ordens Críticas (Mock)
                     </CardTitle>
                     <CardDescription className="mt-2">
-                      Requerem atenção imediata da equipe
+                      Atenção: Dados simulados (Backend pendente)
                     </CardDescription>
                   </div>
-                  <Badge variant="destructive" className="font-mono animate-pulse">3</Badge>
+                  <Badge variant="destructive" className="font-mono animate-pulse">{stats.parado > 0 ? stats.parado : 3}</Badge>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -140,17 +210,6 @@ const Dashboard = () => {
                   <div className="flex items-center justify-between text-sm">
                     <p className="text-muted-foreground">Não atribuído</p>
                     <p className="text-destructive font-mono font-semibold">Aberta há 45m</p>
-                  </div>
-                </div>
-                
-                <div className="space-y-3 p-4 border-l-4 border-yellow-400 bg-yellow-400/5 rounded-r-lg hover:bg-yellow-400/10 transition-colors">
-                  <div className="flex items-start justify-between">
-                    <p className="font-semibold text-foreground">Vazamento hidráulico</p>
-                    <Badge variant="outline" className="text-xs">Prensa H-200</Badge>
-                  </div>
-                  <div className="flex items-center justify-between text-sm">
-                    <p className="text-muted-foreground">Técnico: M. Santos</p>
-                    <p className="text-yellow-400 font-mono font-semibold">Aberta há 5h</p>
                   </div>
                 </div>
               </CardContent>
